@@ -20,25 +20,27 @@
   --accent-dark:#003c8f;
   --accent-soft:#e3eeff;
   --danger:#b42318;
+  --max:1680px;
+  --gutter:clamp(16px,4vw,72px);
   --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
-body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
 
 /* En-tête */
 header{border-bottom:1px solid var(--line);background:#fff}
-.bar{max-width:1180px;margin:0 auto;padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between}
+.bar{max-width:var(--max);margin:0 auto;padding:0 var(--gutter);height:64px;display:flex;align-items:center;justify-content:space-between}
 .logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;color:var(--ink);letter-spacing:-.2px}
 .logo svg{display:block}
 .bar-meta{font-size:13px;color:var(--muted)}
 
 /* Titre de page */
 .hero{background:var(--panel-head);border-bottom:1px solid var(--accent-soft);margin-bottom:28px}
-.page-title{max-width:1180px;margin:0 auto;padding:40px 28px 36px}
+.page-title{max-width:var(--max);margin:0 auto;padding:44px var(--gutter) 40px}
 .page-title h1{font-size:26px;font-weight:600;color:var(--ink);letter-spacing:-.4px;margin-bottom:6px}
-.page-title p{color:var(--muted);max-width:620px}
+.page-title p{color:var(--muted);max-width:680px;font-size:16px}
 
 /* Espace de travail */
-.workspace{max-width:1180px;margin:0 auto;padding:0 28px 72px;display:grid;grid-template-columns:400px 1fr;gap:24px;align-items:start}
+.workspace{flex:1;width:100%;max-width:var(--max);margin:0 auto;padding:0 var(--gutter) 72px;display:grid;grid-template-columns:minmax(380px,34%) 1fr;gap:24px;align-items:start}
 .panel{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
 .panel-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--panel-head);border-bottom:1px solid var(--line)}
 .panel-head h2{font-size:14px;font-weight:600;color:var(--ink)}
@@ -101,13 +103,12 @@ td.emotion{font-weight:600;color:var(--ink)}
 .no-face strong{display:block;color:var(--ink);margin-bottom:4px}
 
 footer{border-top:1px solid var(--line);padding:22px 0;font-size:13px;color:var(--muted)}
-footer div{max-width:1180px;margin:0 auto;padding:0 28px}
+footer div{max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
 
 @media (max-width:920px){
   .workspace{grid-template-columns:1fr}
 }
 @media (max-width:560px){
-  .bar,.page-title,.workspace,footer div{padding-left:16px;padding-right:16px}
   .stat{padding:14px 12px}
   .stat-value{font-size:18px}
   .actions{flex-direction:column}
