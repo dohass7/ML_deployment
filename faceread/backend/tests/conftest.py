@@ -1,10 +1,3 @@
-"""
-Place ce fichier dans faceread/backend/tests/conftest.py
-
-Les vrais modules `model` (ViT + YuNet + torch, chargés depuis /app/models)
-et `database` (MongoDB) sont remplacés par des faux AVANT l'import de main.py.
-Les tests sont ainsi rapides, sans GPU, sans modèle et sans base de données.
-"""
 import io
 import sys
 import types
@@ -43,7 +36,7 @@ def reset_mocks():
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient
-    from main import app
+    from app import app
     return TestClient(app)
 
 
