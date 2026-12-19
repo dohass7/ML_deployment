@@ -15,9 +15,8 @@ from schemas import (
     AnalysisDocument,
 )
 
-# ============================================================
+
 # FASTAPI
-# ============================================================
 
 app = FastAPI(
     title="InvoiceRead API",
@@ -34,9 +33,8 @@ app.add_middleware(
 )
 
 
-# ============================================================
+
 # HEALTH CHECK
-# ============================================================
 
 @app.get("/health")
 async def health_check():
@@ -58,15 +56,12 @@ async def health_check():
         "mongodb": mongo_status,
     }
 
-
-# ============================================================
 # PREDICT
-# ============================================================
 
 @app.post("/predict", response_model=PredictResponse)
 async def predict(file: UploadFile = File(...)):
 
-    # -------- Validation type fichier --------
+  
     if not file.content_type:
         raise HTTPException(400, "Type de fichier inconnu.")
 
@@ -80,7 +75,6 @@ async def predict(file: UploadFile = File(...)):
             "Le fichier doit être une image ou un PDF.",
         )
 
-    # -------- Lecture --------
     try:
         print("FICHIER :", file.filename)
         print("CONTENT TYPE :", file.content_type)
@@ -89,10 +83,10 @@ async def predict(file: UploadFile = File(...)):
         if not contents:
             raise HTTPException(400, "Fichier vide.")
 
-        # -------- Prédiction --------
+        # Prédiction 
         result = predict_invoice(file.filename, contents)
 
-        # -------- Persistance Mongo --------
+        #Persistance Mongo
         try:
             doc = AnalysisDocument(
                 filename=file.filename,
@@ -108,7 +102,6 @@ async def predict(file: UploadFile = File(...)):
         except Exception as e:
             print("MONGO INSERT ERROR :", str(e))
 
-        # -------- Réponse --------
         return PredictResponse(
             filename=file.filename,
             pages_count=result["pages_count"],

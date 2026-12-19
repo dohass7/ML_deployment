@@ -18,7 +18,6 @@ RUN pip install --user --no-cache-dir \
     torch==2.6.0 \
     torchvision==0.21.0
 
-# Vérification immédiate
 RUN python -c "import torch, torchvision; print('Torch:', torch.__version__); print('Torchvision:', torchvision.__version__)"
 
 # Autres dépendances
@@ -28,10 +27,8 @@ RUN pip install --user --no-cache-dir -r requirements.txt
 RUN python -c "import torch, torchvision, transformers; print('Torch:', torch.__version__); print('Torchvision:', torchvision.__version__); print('Transformers:', transformers.__version__)" \
     && pip check
 
-
-# ============================================================
 # STAGE 2 : RUNTIME
-# ============================================================
+
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -53,7 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /root/.local /root/.local
 
-# Vérification dans l'image finale
+
 RUN python -c "import torch, torchvision, transformers; print('Torch:', torch.__version__); print('Torchvision:', torchvision.__version__); print('Transformers:', transformers.__version__)"
 
 COPY backend/app.py .
