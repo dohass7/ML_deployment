@@ -16,21 +16,14 @@ from transformers import (
 
 from pillow_heif import register_heif_opener
 
-# 1. Enregistre le support HEIC auprès de Pillow (à faire une seule fois)
 register_heif_opener()
 
-# ============================================================
-# Chargement modèle ViT
-# ============================================================
 
 processor = ViTImageProcessor.from_pretrained("/app/models")
 model = ViTForImageClassification.from_pretrained("/app/models")
 
 model.eval()
 torch.set_num_threads(2) #après les imports pour éviter que PyTorch monopolise tous les CPU du VPS
-# ============================================================
-# Chargement YuNet
-# ============================================================
 
 face_detector = cv2.FaceDetectorYN.create(
     "/app/models/face_detection_yunet_2023mar.onnx",
@@ -41,9 +34,6 @@ face_detector = cv2.FaceDetectorYN.create(
     5000
 )
 
-# ============================================================
-# Status
-# ============================================================
 
 def check_status():
 
@@ -52,9 +42,7 @@ def check_status():
         f"({model.config.num_labels} labels)"
     )
 
-# ============================================================
-# Prediction
-# ============================================================
+
 MAX_WIDTH = 1024
 
 def resize_if_needed(pil_image):
@@ -62,13 +50,10 @@ def resize_if_needed(pil_image):
     if pil_image.width > MAX_WIDTH:
         ratio = MAX_WIDTH / pil_image.width
         new_size = (MAX_WIDTH, int(pil_image.height * ratio))
-        print(f"🔧 Redimensionnement : {pil_image.size} → {new_size}")
+        print(f"Redimensionnement : {pil_image.size} → {new_size}")
         pil_image = pil_image.resize(new_size, Image.LANCZOS)
     return pil_image
 
-# ============================================================
-# Prediction
-# ============================================================
 
 def predict_emotion(pil_image):
     pil_image = resize_if_needed(pil_image)
