@@ -1,10 +1,7 @@
-"""Place ce fichier dans faceread/backend/tests/test_api.py"""
 from PIL import Image
 
-
-# ============================================================
 # /health
-# ============================================================
+
 
 def test_health_ok(client):
     r = client.get("/health")
@@ -29,9 +26,8 @@ def test_health_reports_model_down(client, model_mock):
     assert r.json()["model_status"].startswith("unreachable")
 
 
-# ============================================================
 # /predict : validation des fichiers
-# ============================================================
+
 
 def test_predict_rejects_non_image(client):
     r = client.post("/predict", files={"file": ("note.txt", b"hello", "text/plain")})
@@ -61,9 +57,8 @@ def test_predict_without_file_returns_422(client):
     assert client.post("/predict").status_code == 422
 
 
-# ============================================================
 # /predict : contrat avec le frontend
-# ============================================================
+
 
 def test_predict_contract(client, png_bytes, model_mock):
     r = client.post("/predict", files={"file": ("photo.png", png_bytes, "image/png")})
@@ -78,7 +73,7 @@ def test_predict_contract(client, png_bytes, model_mock):
     assert 0 <= face["confidence"] <= 1
     assert isinstance(body["image"], str) and body["image"]
 
-    # Le modèle reçoit bien une image PIL en RGB
+    
     (arg,), _ = model_mock.predict_emotion.call_args
     assert isinstance(arg, Image.Image) and arg.mode == "RGB"
 
@@ -91,9 +86,8 @@ def test_predict_no_face_contract(client, png_bytes, model_mock):
     assert r.json()["faces"] == []
 
 
-# ============================================================
 # /predict : MongoDB et erreurs du modèle
-# ============================================================
+
 
 def test_predict_saves_result_in_mongo(client, png_bytes, db_mock):
     client.post("/predict", files={"file": ("photo.png", png_bytes, "image/png")})
