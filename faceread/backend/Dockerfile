@@ -11,7 +11,6 @@ RUN pip install --user --no-cache-dir \
 
 RUN pip install --user --no-cache-dir -r requirements.txt
 
-
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -30,9 +29,6 @@ COPY --from=builder /root/.local /root/.local
 COPY backend/app.py .
 COPY backend/model.py .
 COPY backend/database.py .
-#COPY backend/face_detection_yunet_2023mar.onnx .
-
-#RUN python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='michaelgathara/vit-face-raf-db', local_dir='/app/vit-face-raf-db')"
 
 EXPOSE 8000
 

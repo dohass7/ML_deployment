@@ -14,9 +14,6 @@ from fastapi import (
 
 from fastapi.middleware.cors import CORSMiddleware
 
-#from fastapi.staticfiles import StaticFiles
-
-#from fastapi.responses import FileResponse
 
 from PIL import Image
 
@@ -34,19 +31,12 @@ from fastapi import Query
 
 register_heif_opener()
 
-# ============================================================
-# FASTAPI
-# ============================================================
 
 app = FastAPI(
     title="FaceRead Emotion API",
     version="1.0.0"
 )
 
-
-# ============================================================
-# CORS
-# ============================================================
 
 app.add_middleware(
     CORSMiddleware,
@@ -61,11 +51,7 @@ app.add_middleware(
 )
 
 
-
-
-# ============================================================
 # HEALTH CHECK
-# ============================================================
 
 @app.get("/health")
 async def health_check():
@@ -105,19 +91,13 @@ async def health_check():
             mongo_status
     }
 
-
-# ============================================================
 # PREDICT
-# ============================================================
 
 @app.post("/predict")
 async def predict(
     file: UploadFile = File(...)
 ):
 
-    # --------------------------------------------------------
-    # Vérification du fichier
-    # --------------------------------------------------------
 
     if not file.content_type:
 
@@ -135,9 +115,6 @@ async def predict(
             detail="Le fichier doit être une image."
         )
 
-    # --------------------------------------------------------
-    # Lecture
-    # --------------------------------------------------------
 
     try:
         print("FICHIER :", file.filename)
@@ -160,12 +137,7 @@ async def predict(
         print("TAILLE IMAGE :", image.size)
         print("MODE IMAGE :", image.mode)
 
-        # Force le chargement de l'image
         image.load()
-
-        # ----------------------------------------------------
-        # Prédiction
-        # ----------------------------------------------------
 
         result = predict_emotion(
             image
