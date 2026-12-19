@@ -2,10 +2,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 
-
-# ============================================================
-# SCHEMA D'EXTRACTION (ce que le LLM doit renvoyer)
-# ============================================================
+# SCHEMA D'EXTRACTION
 
 class InvoiceData(BaseModel):
     """Données extraites d'une facture/ticket."""
@@ -40,10 +37,8 @@ class PageResult(BaseModel):
     raw_response: Optional[str] = None   # debug
     error: Optional[str] = None
 
-
-# ============================================================
 # SCHEMA DE RÉPONSE API
-# ============================================================
+
 
 class PredictResponse(BaseModel):
     """Réponse globale de /predict."""
@@ -53,9 +48,7 @@ class PredictResponse(BaseModel):
     pages: List[PageResult]
 
 
-# ============================================================
-# SCHEMA MONGO (document stocké)
-# ============================================================
+# SCHEMA MONGO
 
 class AnalysisDocument(BaseModel):
     """Document inséré dans MongoDB."""

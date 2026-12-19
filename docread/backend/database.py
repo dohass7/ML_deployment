@@ -17,5 +17,4 @@ client = MongoClient(
 
 db = client[MONGO_DATABASE]
 
-# ⚠️ Changement : collection dédiée aux factures
 collection = db["invoices"]

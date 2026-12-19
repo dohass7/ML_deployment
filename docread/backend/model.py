@@ -2,10 +2,10 @@ import os
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 
 # Optimisations CPU
-os.environ["OMP_NUM_THREADS"] = "6"  # Aligne avec ton nombre de cœurs
+os.environ["OMP_NUM_THREADS"] = "6"  
 os.environ["MKL_NUM_THREADS"] = "6"
 os.environ["TORCH_NUM_THREADS"] = "6"
-os.environ["TRANSFORMERS_VERBOSITY"] = "error" 
+os.environ["TRANSFORMERS_VERBOSITY"] = "error"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
 
@@ -19,7 +19,7 @@ import pillow_heif
 
 import torch
 from transformers import (
-    Qwen3VLForConditionalGeneration,   # ← CHANGÉ
+    Qwen3VLForConditionalGeneration,   
     AutoProcessor,
 )
 from qwen_vl_utils import process_vision_info
@@ -27,9 +27,8 @@ from qwen_vl_utils import process_vision_info
 # Active HEIC
 pillow_heif.register_heif_opener()
 
-# ============================================================
+
 # Chargement du modèle Qwen3-VL (CPU)
-# ============================================================
 
 MODEL_PATH = "/app/models/Qwen3-VL-2B-Instruct"
 
@@ -40,7 +39,7 @@ processor = AutoProcessor.from_pretrained(
     trust_remote_code=True,
 )
 
-llm = Qwen3VLForConditionalGeneration.from_pretrained(   # ← CHANGÉ
+llm = Qwen3VLForConditionalGeneration.from_pretrained(   
     MODEL_PATH,
     torch_dtype=torch.float32,
     device_map="cpu",
@@ -50,20 +49,16 @@ llm = Qwen3VLForConditionalGeneration.from_pretrained(   # ← CHANGÉ
 llm.eval()
 torch.set_num_threads(4)
 
-print("✅ Modèle chargé.")
+print("Modèle chargé.")
 
 
-# ============================================================
 # Status
-# ============================================================
 
 def check_status():
-    return f"Qwen2-VL ready (params: {sum(p.numel() for p in llm.parameters()):,})"
+    return f"Qwen3-VL ready (params: {sum(p.numel() for p in llm.parameters()):,})"
 
+# Chargement des fichiers
 
-# ============================================================
-# Chargement des fichiers → liste d'images PIL
-# ============================================================
 
 def load_cv_as_images(filename, file_bytes, dpi=80, max_width=1024):
     """
@@ -80,7 +75,7 @@ def load_cv_as_images(filename, file_bytes, dpi=80, max_width=1024):
         return img.convert("RGB")
 
     # PDF
-    if name.endswith(".pdf"):
+    if name.endswith(".pdf") or file_bytes[:5] == b"%PDF-":
         doc = pymupdf.open(stream=file_bytes, filetype="pdf")
         images = []
         for page in doc:
@@ -108,10 +103,8 @@ def load_cv_as_images(filename, file_bytes, dpi=80, max_width=1024):
     except Exception as e:
         raise ValueError(f"Format non supporté : {filename} — {e}")
 
-
-# ============================================================
 # Prompt d'extraction
-# ============================================================
+
 
 PROMPT = """Tu es un expert comptable. Analyse cette image de facture et extrait uniquement ces 5 informations.
 
@@ -135,10 +128,8 @@ Règles :
 - Si une information est absente de la facture, mets null.
 """
 
-
-# ============================================================
 # Parsing JSON robuste
-# ============================================================
+
 
 def extract_json(text: str) -> dict:
     """Extrait un objet JSON d'une réponse LLM, même avec du bruit."""
@@ -159,10 +150,7 @@ def extract_json(text: str) -> dict:
             return json.loads(match.group(0))
         raise ValueError("Aucun JSON valide trouvé dans la réponse LLM")
 
-
-# ============================================================
-# Prédiction principale
-# ============================================================
+# Prédiction 
 
 def predict_invoice(filename: str, file_bytes: bytes) -> dict:
     """
@@ -176,15 +164,15 @@ def predict_invoice(filename: str, file_bytes: bytes) -> dict:
     }
     """
     images = load_cv_as_images(filename, file_bytes)
-    print(f"📄 {len(images)} page(s) détectée(s)")
+    print(f"{len(images)} page(s) détectée(s)")
 
     pages_results = []
 
     for i, img in enumerate(images, start=1):
-        print(f"🔍 Analyse page {i}/{len(images)}...")
+        print(f"Analyse page {i}/{len(images)}...")
 
         try:
-            # Construction du message multimodal
+            
             messages = [{
                 "role": "user",
                 "content": [
@@ -211,10 +199,10 @@ def predict_invoice(filename: str, file_bytes: bytes) -> dict:
                 generated_ids = llm.generate(
                     **inputs,
                     max_new_tokens=150,
-                    do_sample=False,      # déterministe
+                    do_sample=False,      
                 )
 
-            # Trim le prompt d'entrée
+            
             generated_ids_trimmed = [
                 out_ids[len(in_ids):]
                 for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
@@ -226,7 +214,7 @@ def predict_invoice(filename: str, file_bytes: bytes) -> dict:
                 clean_up_tokenization_spaces=False,
             )[0]
 
-            print(f"📥 Réponse brute page {i} : {raw[:200]}")
+            print(f"Réponse brute page {i} : {raw[:200]}")
 
             data = extract_json(raw)
 
@@ -247,7 +235,7 @@ def predict_invoice(filename: str, file_bytes: bytes) -> dict:
             })
 
         except Exception as e:
-            print(f"⚠️ Erreur page {i} : {e}")
+            print(f"Erreur page {i} : {e}")
             pages_results.append({
                 "page": i,
                 "data": {
