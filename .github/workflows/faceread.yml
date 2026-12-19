@@ -92,12 +92,17 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Setup SSH key
-        run: chmod 600 ${{ secrets.PROD_SERVER_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.PROD_SERVER_SSH_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -p ${{ secrets.PROD_SERVER_SSH_PORT }} \
+            ${{ secrets.PROD_SERVER_ADDRESS }} >> ~/.ssh/known_hosts 2>/dev/null || true
       
       - name: Create remote directory
         run: |
           ssh -o StrictHostKeyChecking=no \
-              -i ${{ secrets.PROD_SERVER_SSH_KEY }} \
+              -i ~/.ssh/id_rsa \
               -p ${{ secrets.PROD_SERVER_SSH_PORT }} \
               ${{ secrets.PROD_SERVER_USERNAME }}@${{ secrets.PROD_SERVER_ADDRESS }} \
               "mkdir -p ${{ env.PROJECT_LOCATION }}"
@@ -105,7 +110,7 @@ jobs:
       - name: Copy compose.yml
         run: |
           scp -o StrictHostKeyChecking=no \
-              -i ${{ secrets.PROD_SERVER_SSH_KEY }} \
+              -i ~/.ssh/id_rsa \
               -P ${{ secrets.PROD_SERVER_SSH_PORT }} \
               ./faceread/compose.yml \
               ${{ secrets.PROD_SERVER_USERNAME }}@${{ secrets.PROD_SERVER_ADDRESS }}:${{ env.PROJECT_LOCATION }}/compose.yml
@@ -113,7 +118,7 @@ jobs:
       - name: Ensure volumes and network exist
         run: |
           ssh -o StrictHostKeyChecking=no \
-              -i ${{ secrets.PROD_SERVER_SSH_KEY }} \
+              -i ~/.ssh/id_rsa \
               -p ${{ secrets.PROD_SERVER_SSH_PORT }} \
               ${{ secrets.PROD_SERVER_USERNAME }}@${{ secrets.PROD_SERVER_ADDRESS }} \
               "docker volume inspect mongo_data > /dev/null 2>&1 || docker volume create mongo_data; \
@@ -123,7 +128,7 @@ jobs:
       - name: Copy .env from GitHub Secrets
         run: |
           ssh -o StrictHostKeyChecking=no \
-              -i ${{ secrets.PROD_SERVER_SSH_KEY }} \
+              -i ~/.ssh/id_rsa \
               -p ${{ secrets.PROD_SERVER_SSH_PORT }} \
               ${{ secrets.PROD_SERVER_USERNAME }}@${{ secrets.PROD_SERVER_ADDRESS }} \
               "cat > ${{ env.PROJECT_LOCATION }}/.env <<'ENVEOF'
@@ -142,7 +147,7 @@ jobs:
       - name: Deploy on VPS
         run: |
           ssh -o StrictHostKeyChecking=no \
-              -i ${{ secrets.PROD_SERVER_SSH_KEY }} \
+              -i ~/.ssh/id_rsa \
               -p ${{ secrets.PROD_SERVER_SSH_PORT }} \
               ${{ secrets.PROD_SERVER_USERNAME }}@${{ secrets.PROD_SERVER_ADDRESS }} \
               "docker network inspect ${{ env.PROJECT_NETWORK }} > /dev/null 2>&1 || docker network create ${{ env.PROJECT_NETWORK }}; \
