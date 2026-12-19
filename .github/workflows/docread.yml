@@ -13,11 +13,32 @@ env:
   IMAGE_NAME_FRONT: invoiceread-front
 
 jobs:
+  
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install test dependencies
+        run: |
+          pip install fastapi==0.115.0 python-multipart==0.0.9 \
+                      pillow==10.4.0 pillow-heif==0.18.0 \
+                      pymupdf httpx pytest
+
+      - name: Run tests
+        working-directory: docread/backend
+        run: python -m pytest tests -v
 
   # BUILD & PUSH des images sur Docker Hub
   
   build-images:
     runs-on: ubuntu-latest
+    needs: test
     steps:
       - uses: actions/checkout@v5
 
