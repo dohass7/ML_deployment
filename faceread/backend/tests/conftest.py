@@ -13,13 +13,13 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image
 
-# ---- faux module "model" ----
+# faux module "model" 
 fake_model = types.ModuleType("model")
 fake_model.predict_emotion = MagicMock()
 fake_model.check_status = MagicMock()
 sys.modules["model"] = fake_model
 
-# ---- faux module "database" ----
+# faux module "database" 
 fake_db = types.ModuleType("database")
 fake_db.collection = MagicMock()
 sys.modules["database"] = fake_db
