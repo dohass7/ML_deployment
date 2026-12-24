@@ -27,17 +27,31 @@ services:
       ME_CONFIG_MONGODB_ADMINPASSWORD: ${MONGO_ROOT_PASSWORD}
       ME_CONFIG_BASICAUTH: ${ME_BASICAUTH_ENABLED}
 
+  invoiceread-llama:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: invoiceread-llama
+    restart: unless-stopped
+    volumes:
+      - /opt/applications/docread/models/Qwen3-VL-2B-GGUF:/models:ro
+    networks:
+      - invoiceread-network
+    command: >
+      -m /models/Qwen3VL-2B-Instruct-Q4_K_M.gguf
+      --mmproj /models/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf
+      --host 0.0.0.0 --port 8080
+      -c 8192 -t 6 --parallel 1
+
   invoiceread-api:
     image: ddb7/invoiceread-api:latest
     container_name: invoiceread-api
     restart: unless-stopped
     depends_on:
       - invoiceread-mongodb
-    volumes:
-      - /opt/applications/docread/models:/app/models:ro
+      - invoiceread-llama
     networks:
       - invoiceread-network
     environment:
+      LLAMA_URL: http://invoiceread-llama:8080
       MONGO_HOST: ${MONGO_HOST_I}
       MONGO_PORT: ${MONGO_PORT}
       MONGO_DATABASE: ${MONGO_DB_I}
