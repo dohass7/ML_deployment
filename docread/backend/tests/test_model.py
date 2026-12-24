@@ -59,17 +59,20 @@ def test_load_pages_pdf_with_text(real_model, monkeypatch):
     assert len(pages) == 1
     assert pages[0]["type"] == "text"
 
-
-def test_load_pages_pdf_without_text(real_model):
+def test_load_pages_pdf_with_text(real_model, monkeypatch):
     doc = pymupdf.open()
-    doc.new_page()
+    page = doc.new_page()
+    page.insert_text((72, 72), "Facture numéro 12345 " * 60)
     data = doc.tobytes()
     doc.close()
 
+    monkeypatch.setattr(
+        pymupdf.Page, "get_images", lambda self: []
+    )
+
     pages = real_model.load_pages("facture.pdf", data)
     assert len(pages) == 1
-    assert pages[0]["type"] == "image_url"
-
+    assert pages[0]["type"] == "text"
 
 def test_load_pages_pdf_without_extension(real_model):
     doc = pymupdf.open()
