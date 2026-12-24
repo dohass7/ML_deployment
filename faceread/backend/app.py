@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image
 
 from database import collection
-from models import predict_emotion, check_status
+from model import predict_emotion, check_status
 
 
 app = FastAPI(
