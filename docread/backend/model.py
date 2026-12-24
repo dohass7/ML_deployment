@@ -1,255 +1,116 @@
-import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-
-# Optimisations CPU
-os.environ["OMP_NUM_THREADS"] = "6"  
-os.environ["MKL_NUM_THREADS"] = "6"
-os.environ["TORCH_NUM_THREADS"] = "6"
-os.environ["TRANSFORMERS_VERBOSITY"] = "error"
-os.environ["TOKENIZERS_PARALLELISM"] = "false"
-
-
+import base64
 import io
 import json
-import re
+import os
+import urllib.request
 
-import pymupdf
-from PIL import Image
 import pillow_heif
+import pymupdf
+from PIL import Image, ImageOps
 
-import torch
-from transformers import (
-    Qwen3VLForConditionalGeneration,   
-    AutoProcessor,
-)
-from qwen_vl_utils import process_vision_info
-
-# Active HEIC
 pillow_heif.register_heif_opener()
 
+LLAMA_URL = os.getenv("LLAMA_URL", "http://llama:8080")
+MAX_SIDE = 1280
+DPI = 80
+MIN_TEXT_LENGTH = 200
+FIELDS = ["date_facture", "fournisseur", "client", "total_ttc", "tva"]
 
-# Chargement du modèle Qwen3-VL (CPU)
+PROMPT = """Tu es un expert comptable. Extrais de cette facture ces informations en JSON.
+- date_facture : date d'émission, au format JJ/MM/AAAA.
+- fournisseur : entreprise qui émet la facture, souvent en haut avec un logo.
+- client : destinataire, souvent près de "Adressé à", "Facturé à" ou "Client".
+- total_ttc : montant total TTC, avec la devise si présente.
+- tva : montant total de TVA, ou le taux si le montant est absent.
+Mets null pour toute information absente."""
 
-MODEL_PATH = "/app/models/Qwen3-VL-2B-Instruct"
-
-print("⏳ Chargement du modèle Qwen3-VL...")
-
-processor = AutoProcessor.from_pretrained(
-    MODEL_PATH,
-    trust_remote_code=True,
-)
-
-llm = Qwen3VLForConditionalGeneration.from_pretrained(   
-    MODEL_PATH,
-    torch_dtype=torch.float32,
-    device_map="cpu",
-    trust_remote_code=True,
-)
-
-llm.eval()
-torch.set_num_threads(4)
-
-print("Modèle chargé.")
-
-
-# Status
-
-def check_status():
-    return f"Qwen3-VL ready (params: {sum(p.numel() for p in llm.parameters()):,})"
-
-# Chargement des fichiers
-
-
-def load_cv_as_images(filename, file_bytes, dpi=80, max_width=1024):
-    """
-    Retourne une liste d'images PIL.
-    Supporte : PDF, JPG, PNG, HEIC, HEIF, WebP, BMP, TIFF.
-    """
-    name = filename.lower()
-
-    def _resize_if_needed(img, max_w=max_width):
-        if img.width > max_w:
-            ratio = max_w / img.width
-            new_size = (max_w, int(img.height * ratio))
-            img = img.resize(new_size, Image.LANCZOS)
-        return img.convert("RGB")
-
-    # PDF
-    if name.endswith(".pdf") or file_bytes[:5] == b"%PDF-":
-        doc = pymupdf.open(stream=file_bytes, filetype="pdf")
-        images = []
-        for page in doc:
-            pix = page.get_pixmap(dpi=dpi)
-            img = Image.open(io.BytesIO(pix.tobytes("png")))
-            images.append(_resize_if_needed(img))
-        doc.close()
-        return images
-
-    # HEIC / HEIF
-    if name.endswith((".heic", ".heif")):
-        img = Image.open(io.BytesIO(file_bytes))
-        return [_resize_if_needed(img)]
-
-    # Images classiques
-    if name.endswith((".jpg", ".jpeg", ".png", ".webp", ".bmp",
-                      ".tiff", ".tif")):
-        img = Image.open(io.BytesIO(file_bytes))
-        return [_resize_if_needed(img)]
-
-    # Fallback
-    try:
-        img = Image.open(io.BytesIO(file_bytes))
-        return [_resize_if_needed(img)]
-    except Exception as e:
-        raise ValueError(f"Format non supporté : {filename} — {e}")
-
-# Prompt d'extraction
-
-
-PROMPT = """Tu es un expert comptable. Analyse cette image de facture et extrait uniquement ces 5 informations.
-
-Réponds UNIQUEMENT avec un objet JSON valide, sans texte avant ni après, sans raisonnement.
-
-JSON à remplir :
-{
-  "date_facture": "",
-  "fournisseur": "",
-  "client": "",
-  "total_ttc": "",
-  "tva": ""
+SCHEMA = {
+    "type": "object",
+    "properties": {field: {"type": ["string", "null"]} for field in FIELDS},
+    "required": FIELDS,
+    "additionalProperties": False,
 }
 
-Règles :
-- "date_facture" : la date d'émission de la facture, au format JJ/MM/AAAA.
-- "fournisseur" : le nom de l'entreprise qui émet la facture (pas le client). Il est souvent en HAUT de la facture, avec un logo.
-- "client" : le nom de la personne ou de l'entreprise à qui la facture est destinée. Il est souvent dans un encadré "Adressé à", "Facturé à" ou "Client".
-- "total_ttc" : le montant total TTC, avec le symbole de la devise si présent.
-- "tva" : le montant total de TVA, ou le taux si le montant n'est pas indiqué.
-- Si une information est absente de la facture, mets null.
-"""
 
-# Parsing JSON robuste
+def check_status():
+    with urllib.request.urlopen(f"{LLAMA_URL}/health", timeout=5):
+        return "Qwen3-VL ready"
 
 
-def extract_json(text: str) -> dict:
-    """Extrait un objet JSON d'une réponse LLM, même avec du bruit."""
-    text = text.strip()
+def image_content(image):
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    image.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="JPEG", quality=90)
+    data = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{data}"}}
 
-    if "```json" in text:
-        text = text.split("```json")[1].split("```")[0]
-    elif "```" in text:
-        text = text.split("```")[1].split("```")[0]
 
-    text = text.strip()
+def load_pages(filename, file_bytes):
+    if filename.lower().endswith(".pdf") or file_bytes[:5] == b"%PDF-":
+        pages = []
+        with pymupdf.open(stream=file_bytes, filetype="pdf") as document:
+            for page in document:
+                text = page.get_text(sort=True).strip()
+                if len(text) >= MIN_TEXT_LENGTH and not page.get_images():
+                    pages.append({"type": "text", "text": f"Facture :\n{text[:8000]}"})
+                else:
+                    pixmap = page.get_pixmap(dpi=DPI)
+                    image = Image.open(io.BytesIO(pixmap.tobytes("png")))
+                    pages.append(image_content(image))
+        return pages
 
     try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        match = re.search(r"\{.*\}", text, re.DOTALL)
-        if match:
-            return json.loads(match.group(0))
-        raise ValueError("Aucun JSON valide trouvé dans la réponse LLM")
+        return [image_content(Image.open(io.BytesIO(file_bytes)))]
+    except Exception as e:
+        raise ValueError(f"Format non supporté : {filename} : {e}")
 
-# Prédiction 
+
+def ask_model(content):
+    payload = {
+        "messages": [{
+            "role": "user",
+            "content": [content, {"type": "text", "text": PROMPT}],
+        }],
+        "temperature": 0,
+        "max_tokens": 200,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "facture", "schema": SCHEMA},
+        },
+    }
+    request = urllib.request.Request(
+        f"{LLAMA_URL}/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=600) as response:
+        return json.load(response)["choices"][0]["message"]["content"]
+
 
 def predict_invoice(filename: str, file_bytes: bytes) -> dict:
-    """
-    Analyse une facture (PDF ou image) et retourne :
-    {
-        "pages_count": int,
-        "pages": [
-            {"page": 1, "data": {...}, "raw_response": "..."},
-            ...
-        ]
-    }
-    """
-    images = load_cv_as_images(filename, file_bytes)
-    print(f"{len(images)} page(s) détectée(s)")
+    pages = load_pages(filename, file_bytes)
+    results = []
 
-    pages_results = []
-
-    for i, img in enumerate(images, start=1):
-        print(f"Analyse page {i}/{len(images)}...")
+    for number, content in enumerate(pages, start=1):
+        raw = None
+        error = None
+        data = {}
 
         try:
-            
-            messages = [{
-                "role": "user",
-                "content": [
-                    {"type": "image", "image": img},
-                    {"type": "text", "text": PROMPT},
-                ],
-            }]
-
-            prompt = processor.apply_chat_template(
-                messages,
-                tokenize=False,
-                add_generation_prompt=True,
-            )
-            image_inputs, _ = process_vision_info(messages)
-
-            inputs = processor(
-                text=[prompt],
-                images=image_inputs,
-                padding=True,
-                return_tensors="pt",
-            )
-
-            with torch.no_grad():
-                generated_ids = llm.generate(
-                    **inputs,
-                    max_new_tokens=150,
-                    do_sample=False,      
-                )
-
-            
-            generated_ids_trimmed = [
-                out_ids[len(in_ids):]
-                for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
-            ]
-
-            raw = processor.batch_decode(
-                generated_ids_trimmed,
-                skip_special_tokens=True,
-                clean_up_tokenization_spaces=False,
-            )[0]
-
-            print(f"Réponse brute page {i} : {raw[:200]}")
-
-            data = extract_json(raw)
-
-            # Nettoyage : forcer les clés attendues
-            cleaned = {
-                "date_facture": data.get("date_facture"),
-                "fournisseur": data.get("fournisseur"),
-                "client": data.get("client"),
-                "total_ttc": data.get("total_ttc"),
-                "tva": data.get("tva"),
-            }
-
-            pages_results.append({
-                "page": i,
-                "data": cleaned,
-                "raw_response": raw,
-                "error": None,
-            })
-
+            raw = ask_model(content)
+            data = json.loads(raw)
         except Exception as e:
-            print(f"Erreur page {i} : {e}")
-            pages_results.append({
-                "page": i,
-                "data": {
-                    "date_facture": None,
-                    "fournisseur": None,
-                    "client": None,
-                    "total_ttc": None,
-                    "tva": None,
-                },
-                "raw_response": None,
-                "error": str(e),
-            })
+            error = str(e)
+            print(f"Erreur page {number} : {e}")
 
-    return {
-        "pages_count": len(images),
-        "pages": pages_results,
-    }
+        print(f"Réponse page {number} : {(raw or '')[:200]}")
+
+        results.append({
+            "page": number,
+            "data": {field: data.get(field) for field in FIELDS},
+            "raw_response": raw,
+            "error": error,
+        })
+
+    return {"pages_count": len(pages), "pages": results}
