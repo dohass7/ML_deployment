@@ -9,3 +9,4 @@ transformers==4.56.1
 huggingface-hub==0.34.4
 pymongo==4.15.1
 python-dotenv
+onnxruntime==1.23.2
