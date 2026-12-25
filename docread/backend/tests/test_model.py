@@ -47,28 +47,16 @@ def test_image_content_resizes(real_model):
     assert content["type"] == "image_url"
 
 
-def test_load_pages_pdf_with_text(real_model, monkeypatch):
+def test_load_pages_pdf_with_text(real_model):
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((72, 72), "Facture numéro 12345 " * 30)
+    page.insert_text((72, 72), "\n".join(["Facture numéro 12345"] * 30))
     data = doc.tobytes()
     doc.close()
 
     pages = real_model.load_pages("facture.pdf", data)
     assert len(pages) == 1
     assert pages[0]["type"] == "text"
-
-def test_load_pages_pdf_with_text(real_model, monkeypatch):
-    doc = pymupdf.open()
-    page = doc.new_page()
-    page.insert_text((72, 72), "Facture numéro 12345 " * 60)
-    data = doc.tobytes()
-    doc.close()
-
-    monkeypatch.setattr(
-        pymupdf.Page, "get_images", lambda self: []
-    )
-
     pages = real_model.load_pages("facture.pdf", data)
     assert len(pages) == 1
     assert pages[0]["type"] == "text"
