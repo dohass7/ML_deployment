@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 pillow_heif.register_heif_opener()
 
 LLAMA_URL = os.getenv("LLAMA_URL", "http://llama:8080")
-MAX_SIDE = 1280
+MAX_SIDE = 1024
 DPI = 80
 MIN_TEXT_LENGTH = 200
 FIELDS = ["date_facture", "fournisseur", "client", "total_ttc", "tva"]
