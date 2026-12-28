@@ -17,12 +17,19 @@ MIN_TEXT_LENGTH = 200
 FIELDS = ["date_facture", "fournisseur", "client", "total_ttc", "tva"]
 
 PROMPT = """Tu es un expert comptable. Extrais de cette facture ces informations en JSON.
-- date_facture : date d'émission, au format JJ/MM/AAAA.
-- fournisseur : entreprise qui émet la facture, souvent en haut avec un logo.
-- client : destinataire, souvent près de "Adressé à", "Facturé à" ou "Client".
-- total_ttc : montant total TTC, avec la devise si présente.
-- tva : montant total de TVA, ou le taux si le montant est absent.
-Mets null pour toute information absente."""
+- date_facture : la date d'émission de la facture, au format JJ/MM/AAAA.
+- fournisseur : le nom de l'entreprise qui émet la facture (pas le client). Il est souvent en HAUT de la facture, avec un logo.
+- client : le nom de la personne ou de l'entreprise à qui la facture est destinée. Il est souvent dans un encadré "Adressé à", "Facturé à" ou "Client".
+- total_ttc : le montant total TTC, avec le symbole de la devise si présent.
+- tva : le montant total de TVA, ou le taux si le montant n'est pas indiqué.
+- Si une information est absente de la facture, mets null.
+"""
+# - date_facture : date d'émission, au format JJ/MM/AAAA.
+# - fournisseur : entreprise qui émet la facture, souvent en haut avec un logo.
+# - client : destinataire, souvent près de "Adressé à", "Facturé à" ou "Client".
+# - total_ttc : montant total TTC, avec la devise si présente.
+# - tva : montant total de TVA, ou le taux si le montant est absent.
+# Mets null pour toute information absente."""
 
 SCHEMA = {
     "type": "object",
