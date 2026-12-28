@@ -16,13 +16,21 @@ DPI = 80
 MIN_TEXT_LENGTH = 200
 FIELDS = ["date_facture", "fournisseur", "client", "total_ttc", "tva"]
 
-PROMPT = """Tu es un expert comptable. Extrais de cette facture ces informations en JSON.
-- date_facture : la date d'émission de la facture, au format JJ/MM/AAAA.
-- fournisseur : le nom de l'entreprise qui émet la facture (pas le client). Il est souvent en HAUT de la facture, avec un logo.
-- client : le nom de la personne ou de l'entreprise à qui la facture est destinée. Il est souvent dans un encadré "Adressé à", "Facturé à" ou "Client".
-- total_ttc : le montant total TTC, avec le symbole de la devise si présent.
-- tva : le montant total de TVA, ou le taux si le montant n'est pas indiqué.
-- Si une information est absente de la facture, mets null.
+PROMPT = """Tu es un expert comptable. Analyse cette facture et extrait uniquement ces 5 informations en JSON : date_facture, fournisseur, client, total_ttc, tva.
+
+Distingue bien les deux entreprises :
+- "fournisseur" : celui qui VEND et sera payé. Son nom est lié au logo, au SIRET, au numéro de TVA, à l'IBAN ou aux mentions légales en pied de page.
+- "client" : celui qui ACHÈTE et doit payer. Son nom suit souvent "Facturé à", "Adressé à", "Client", "Doit" ou "Destinataire", ou figure seul dans le bloc adresse, souvent à droite.
+- Le fournisseur et le client sont toujours différents.
+- "Livré à" désigne l'adresse de livraison, pas forcément le client.
+- Donne seulement le nom, sans l'adresse.
+
+Autres champs :
+- "date_facture" : date d'émission, au format JJ/MM/AAAA (pas la date d'échéance).
+- "total_ttc" : montant total TTC, avec la devise si présente.
+- "tva" : montant total de TVA, ou le taux si le montant est absent.
+
+Si une information est absente, mets null.
 """
 # - date_facture : date d'émission, au format JJ/MM/AAAA.
 # - fournisseur : entreprise qui émet la facture, souvent en haut avec un logo.
